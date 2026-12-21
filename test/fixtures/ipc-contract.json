@@ -1,5 +1,5 @@
 {
-  "id": "file-editor.fs.v4",
+  "id": "file-editor.fs.v5",
   "methods": [
     "read",
     "write",
@@ -9,6 +9,9 @@
     "list",
     "exists",
     "isText",
-    "sameFile"
+    "sameFile",
+    "scanDocs",
+    "findFile",
+    "ensureDir"
   ]
 }

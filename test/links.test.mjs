@@ -76,6 +76,17 @@ test("hrefPath turns file URLs into paths", () => {
   assert.equal(hrefPath("file:///home/a.ts"), "/home/a.ts");
   assert.equal(hrefPath("file:///C:/My%20Docs/a.ts"), "C:/My Docs/a.ts");
   assert.equal(hrefPath("src/a.ts"), "src/a.ts");
+  // A markdown heading anchor is not part of the file name, and an encoded
+  // `%23` inside a real file name must survive.
+  assert.equal(hrefPath("file:///Users/me/My%20Docs/guide.md#install"), "/Users/me/My Docs/guide.md");
+  assert.equal(hrefPath("file:///Users/me/C%23%20notes/readme.md"), "/Users/me/C# notes/readme.md");
+  assert.equal(hrefPath("docs/guide.md#section"), "docs/guide.md");
+});
+
+test("isFileLink accepts a path with a heading anchor", () => {
+  assert.equal(isFileLink({ href: "README.md#install" }), true);
+  assert.equal(isFileLink({ href: "src/a.ts#L10" }), true);
+  assert.equal(isFileLink({ href: "#only-an-anchor" }), false);
 });
 
 test("linkBase prefers the absolute base and joins a relative one", () => {

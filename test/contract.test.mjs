@@ -7,7 +7,8 @@ import test from "node:test";
 // methods answer "no method …" until the app restarts. This test makes that
 // impossible to forget: change the methods, update the fixture and bump the id.
 
-const source = readFileSync("src/gui.tsx", "utf8");
+const source = readFileSync("src/contract.ts", "utf8");
+const gui = readFileSync("src/gui.tsx", "utf8");
 const expected = JSON.parse(
   readFileSync("test/fixtures/ipc-contract.json", "utf8"),
 );
@@ -41,19 +42,13 @@ function contractOf(text) {
   const methodsEnd = matchingBrace(block, methodsStart);
   const methods = block.slice(methodsStart, methodsEnd);
 
+  // Top-level methods are indented exactly four spaces; nested Schema fields
+  // are deeper, and comments are ignored. Line-based parsing avoids matching a
+  // colon word inside a comment.
   const names = [];
-  let depth = 0;
-  for (let index = 0; index < methods.length; index += 1) {
-    const char = methods[index];
-    if (char === "{") depth += 1;
-    else if (char === "}") depth -= 1;
-    else if (depth === 1) {
-      const match = /^([A-Za-z_$][\w$]*)\s*:/.exec(methods.slice(index));
-      if (match) {
-        names.push(match[1]);
-        index += match[0].length - 1;
-      }
-    }
+  for (const line of methods.split("\n")) {
+    const match = /^ {4}([A-Za-z_$][\w$]*)\s*:/.exec(line);
+    if (match) names.push(match[1]);
   }
   return { id, methods: names };
 }
@@ -75,11 +70,10 @@ test("the Ipc contract matches its recorded id and methods", () => {
 
 test("every contract method is also provided by the main process", () => {
   const { methods } = contractOf(source);
-  const provideAt = source.indexOf("ctx.provide(Fs, {");
-  assert.notEqual(provideAt, -1, "ctx.provide(Fs, …) not found");
-
-  const objectStart = source.indexOf("{", provideAt);
-  const body = source.slice(objectStart, matchingBrace(source, objectStart));
+  const provideAt = gui.indexOf("const client: FsClient = {");
+  assert.notEqual(provideAt, -1, "main() does not build an FsClient");
+  const objectStart = gui.indexOf("{", provideAt);
+  const body = gui.slice(objectStart, matchingBrace(gui, objectStart));
   const provided = new Set(
     [...body.matchAll(/^\s{6}([A-Za-z_$][\w$]*):/gm)].map((match) => match[1]),
   );

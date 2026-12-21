@@ -7,7 +7,7 @@
 // Pure on purpose: the window builds both and a test can check them without a
 // host, a clipboard or a browser.
 
-export const REPO = "https://github.com/cheejiayuan512/opencode-file-editor";
+export const REPO = "https://github.com/majimba/opencode-file-editor";
 
 /** GitHub starts rejecting the request well before 8 KB; stay clear of it. */
 export const MAX_URL = 7000;
@@ -25,7 +25,7 @@ export type ReportInput = {
 /** `key value` lines, in the order given, so a report reads like a form. */
 export function formatReport(input: ReportInput): string {
   const lines = [
-    `opencode-file-editor ${input.version}`,
+    `opencode-file-editor-plus ${input.version}`,
     `contract ${input.contract}`,
     `platform ${input.platform || "unknown"}`,
   ];

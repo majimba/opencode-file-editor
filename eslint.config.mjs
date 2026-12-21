@@ -65,6 +65,10 @@ export default tseslint.config(
         "error",
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
       ],
+      // A wall, not a wish: no single source file grows past what one agent (or
+      // one reviewer) can hold in context. Split by responsibility when a file
+      // reaches this; do not raise the limit to make a passing build.
+      "max-lines": ["error", { max: 1000 }],
       // The host API is typed; `any` leaks in from the SDK, not from here.
       "@typescript-eslint/no-explicit-any": "off",
       // An Ipc method that returns a promise without awaiting anything is

@@ -5,10 +5,15 @@
 //   node scripts/verify-live.mjs           # skips when the app is not running
 //   node scripts/verify-live.mjs --strict  # fails when it is not running
 
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import {
+  cliVersionFileCandidates,
+  logDirectoryCandidates,
+  newestLogFolder,
+} from "./live-paths.mjs";
 
 const PLUGIN_ID = "file-editor";
 const strict = process.argv.includes("--strict");
@@ -26,8 +31,26 @@ function password() {
 
 function baseUrl() {
   if (process.env.OPENCODE_URL) return process.env.OPENCODE_URL;
-  const logs = join(process.env.APPDATA ?? "", "ai.opencode.desktop", "logs");
-  const newest = readdirSync(logs).sort().at(-1);
+  const candidates = logDirectoryCandidates(
+    process.platform,
+    process.env,
+    homedir(),
+  );
+  const logs = candidates.find((dir) => existsSync(dir));
+  if (!logs) throw new Error("no OpenCode Desktop log directory found");
+  const entries = readdirSync(logs, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => {
+      let mtimeMs = 0;
+      try {
+        mtimeMs = statSync(join(logs, entry.name, "main.log")).mtimeMs;
+      } catch {
+        // Empty or vanished folder; still keep it out of the way.
+      }
+      return { name: entry.name, mtimeMs };
+    });
+  const newest = newestLogFolder(logs, entries);
+  if (!newest) throw new Error("no OpenCode Desktop log folder found");
   const text = readFileSync(join(logs, newest, "main.log"), "utf8");
   const match = [...text.matchAll(/url: 'http:\/\/127\.0\.0\.1:(\d+)'/g)].at(
     -1,
@@ -37,8 +60,8 @@ function baseUrl() {
 }
 
 function sourceVersion() {
-  const match = readFileSync("src/gui.tsx", "utf8").match(/gui v(\d+)/);
-  if (!match) throw new Error("no version marker in src/gui.tsx");
+  const match = readFileSync("src/version.ts", "utf8").match(/gui v(\d+)/);
+  if (!match) throw new Error("no version marker in src/version.ts");
   return match[1];
 }
 
@@ -51,18 +74,19 @@ function declaredMajor() {
 
 /** The desktop app's bundled CLI version, which carries the plugin API. */
 function appVersion() {
-  const path = join(
-    process.env.LOCALAPPDATA ?? "",
-    "Programs",
-    "ai.opencode.desktop",
-    "resources",
-    "opencode-cli.version",
-  );
-  try {
-    return readFileSync(path, "utf8").trim();
-  } catch {
-    return "";
+  for (const path of cliVersionFileCandidates(
+    process.platform,
+    process.env,
+    homedir(),
+  )) {
+    try {
+      const value = readFileSync(path, "utf8").trim();
+      if (value) return value;
+    } catch {
+      // Try the next platform location.
+    }
   }
+  return "";
 }
 
 let failures = 0;

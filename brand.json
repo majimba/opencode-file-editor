@@ -1,0 +1,17 @@
+{
+  "name": "Luminary",
+  "tagline": "Creative intelligence, grounded in Lusaka.",
+  "colors": {
+    "ink": "#141413",
+    "cream": "#f4efe4",
+    "amber": "#d9a441",
+    "teal": "#1f6f6a",
+    "paper": "#fffdf8"
+  },
+  "fonts": {
+    "heading": "Georgia, 'Times New Roman', serif",
+    "body": "system-ui, -apple-system, 'Segoe UI', sans-serif",
+    "mono": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+  },
+  "logo": "assets/luminary-mark.svg"
+}

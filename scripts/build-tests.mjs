@@ -21,6 +21,14 @@ const entries = [
   "reveal",
   "browse",
   "tree",
+  "markdown",
+  "docs",
+  "brand",
+  "export",
+  "review",
+  "review-store",
+  "enter-submit",
+  "host-files",
 ];
 
 await rm(outdir, { recursive: true, force: true });

@@ -1,15 +1,18 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { link, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
+import { link, mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import {
   MAX_BYTES,
+  ensureDirectory,
+  findWorkspaceFile,
   isTextFile,
   looksLikeText,
   readTextFile,
   samePath,
+  scanDocs,
   writeTextFile,
 } from "./.build/fs-core.mjs";
 
@@ -174,4 +177,53 @@ test("a case variant folds only on a case-insensitive volume", async () => {
     await writeFile(upper, "y\n");
     assert.equal(await samePath(lower, upper), false);
   }
+});
+
+test("scanDocs lists markdown docs deterministically with titles and outlines", async () => {
+  const root = await mkdtemp(join(dir, "scan-"));
+  await writeFile(join(root, "README.md"), "# Root readme\n\n## Start\n");
+  await mkdir(join(root, "docs"), { recursive: true });
+  await writeFile(join(root, "docs", "guide.md"), "# Guide\n\n## Install\n");
+  await writeFile(join(root, "docs", "notes.txt"), "not a doc");
+  await mkdir(join(root, "node_modules", "pkg"), { recursive: true });
+  await writeFile(join(root, "node_modules", "pkg", "README.md"), "# Hidden dep");
+  await mkdir(join(root, ".opencode"), { recursive: true });
+  await writeFile(join(root, ".opencode", "docs-index.md"), "# Generated index");
+  await mkdir(join(root, "docs", ".hidden"), { recursive: true });
+  await writeFile(join(root, "docs", ".hidden", "secret.md"), "# Hidden");
+
+  const docs = await scanDocs(root);
+  assert.deepEqual(docs.map((doc) => doc.path), ["README.md", "docs/guide.md"]);
+  assert.equal(docs[0].title, "Root readme");
+  assert.deepEqual(
+    docs[0].headings.map((heading) => [heading.level, heading.text, heading.line, heading.slug]),
+    [[1, "Root readme", 1, "root-readme"], [2, "Start", 3, "start"]],
+  );
+  assert.equal(docs[1].title, "Guide");
+  assert.equal((await scanDocs(root, 1)).length, 1);
+});
+
+test("scanDocs tolerates a missing root and unreadable folders", async () => {
+  assert.deepEqual(await scanDocs(join(dir, "does-not-exist")), []);
+  assert.deepEqual(await scanDocs(""), []);
+});
+
+test("findWorkspaceFile returns the first existing candidate below the root", async () => {
+  const root = await mkdtemp(join(dir, "brand-"));
+  await mkdir(join(root, "brand"), { recursive: true });
+  await writeFile(join(root, "brand", "tokens.json"), "{}");
+  assert.equal(
+    await findWorkspaceFile(root, ["brand.json", "brand/tokens.json", "brand/brand.json"]),
+    join(root, "brand", "tokens.json"),
+  );
+  assert.equal(await findWorkspaceFile(root, ["brand.json", "missing.json"]), "");
+  assert.equal(await findWorkspaceFile("", ["brand.json"]), "");
+});
+
+test("ensureDirectory creates nested folders and is idempotent", async () => {
+  const root = await mkdtemp(join(dir, "mkdir-"));
+  const target = join(root, ".opencode", "nested");
+  assert.equal(await ensureDirectory(target), true);
+  assert.equal(existsSync(target), true);
+  assert.equal(await ensureDirectory(target), true);
 });

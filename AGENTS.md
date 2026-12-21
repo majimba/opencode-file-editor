@@ -1,8 +1,11 @@
 # AGENTS.md
 
-`opencode-file-editor` is an OpenCode Desktop GUI plugin: a file editor panel
-with tabs, autosave, external-change protection, Markdown preview, and a folder
-browser. Published to npm as `opencode-file-editor`.
+`opencode-file-editor-plus` (fork of `opencode-file-editor`) is an OpenCode
+Desktop GUI plugin: a macOS-tested file editor panel with tabs, autosave,
+external-change protection, Markdown preview with resolved relative/wiki links,
+docs navigation, brand preview, review notes, HTML export, and a folder browser.
+It is distributed from GitHub, not npm; the upstream package owns the npm name.
+The public plugin id remains `file-editor`.
 
 **Before claiming anything works**, load the repo skill
 `.opencode/skills/verify-before-claiming/SKILL.md` (`@verify-before-claiming`).
@@ -16,11 +19,17 @@ another package claiming it would collide, so treat it as fixed.
 ## Layout
 
 - `index.ts` — server half. Exists only to own the id; it registers nothing.
-- `src/gui.tsx` — the GUI half: the Ipc contract, the panel, the editor, the tree rail, the browser.
-- `src/fs-core.ts` — the only module that touches the filesystem. Main process only.
-- `src/paths.ts`, `links.ts`, `tabs.ts`, `status.ts`, `view.ts`, `recent.ts`,
-  `browse.ts`, `tree.ts`, `reveal.ts` — pure logic the window imports. No Node builtins.
-- `test/` — Node test runner. `scripts/` — test build and live verification.
+- `src/gui.tsx` — plugin wiring: panel, commands, chat link routing, Ipc providers (no `Ipc.define` here).
+- `src/contract.ts` — Ipc contract `file-editor.fs.v5`, `FsClient` type and diagnostics report helper.
+- `src/version.ts` — single `gui vN` build marker (`verify:live` and bundle tests read it).
+- `src/state.ts` — window-wide signals: buffers, preferences, recent list, rail state.
+- `src/editor.tsx` (<=1000 lines), `editor-parts.tsx`, `editor-dialogs.tsx`, `source-view.tsx` — editor logic, views, dialogs and source layer.
+- `src/browser.tsx`, `launcher.tsx`, `workspace.tsx` — folder browser, Open file tab, tree rail/frame.
+- `src/docs-pane.tsx`, `brand-pane.tsx`, `review-pane.tsx`, `review-state.ts` — docs/brand/review workflows.
+- `src/fs-core.ts` — the only module that touches the filesystem (including `scanDocs`, `findWorkspaceFile`, `ensureDirectory`). Main process only.
+- `src/markdown.ts`, `docs.ts`, `brand.ts`, `export.ts` (+ split renderer module if needed), `review.ts`, `review-store.ts`, `host-files.ts`, `enter-submit.ts` — pure/window helpers. No Node builtins.
+- `src/paths.ts`, `links.ts`, `tabs.ts`, `status.ts`, `view.ts`, `recent.ts`, `browse.ts`, `tree.ts`, `reveal.ts`, `codes.ts`, `diff.ts`, `edit.ts`, `find.ts`, `highlight.ts`, `report.ts` — original pure logic.
+- `test/` — Node test runner. `scripts/` — test build, live verification, live path helpers.
 - `gui-experimental.cjs` — build output at the package root, never committed.
 
 ## Commands
@@ -55,7 +64,11 @@ npm publish          # prepublishOnly runs typecheck, lint, build and tests
 | `bundle` | file-name layout (no `exports`), version marker matches the source, parses as CommonJS |
 | `release` | a tag that disagrees with `package.json`, or has no CHANGELOG heading, is refused |
 | `publish` | a real `npm pack` ships only the needed files and stays small |
-| `property-paths`, `property-table`, `property-find`, `property-edit`, `property-diff`, `property-highlight` | generated inputs: table write/parse round-trips, exact row limits, non-overlapping matches, indent/outdent inverses, diff reconstruction, path idempotence and `..` guards |
+| `property-paths`, `property-table`, `property-find`, `property-edit`, `property-diff`, `property-highlight`, `property-markdown`, `property-docs`, `property-brand`, `property-export`, `property-review` | generated inputs: table write/parse round-trips, exact row limits, non-overlapping matches, indent/outdent inverses, diff reconstruction, path idempotence, link rewrite idempotence, docs ordering/filtering, contrast ratio bounds, HTML escaping, review round-trips and `..` guards |
+| `markdown`, `docs` | relative/wiki link rewriting for POSIX+Windows, outline/slugging, docs index and agent brief |
+| `brand`, `export` | brand JSON shapes, WCAG contrast/grades, CSS safety, standalone HTML escaping, TOC and brand tokens |
+| `review` | comment creation/validation, line selection, storage parsing/round-trip, review report formatting |
+| `helpers`, `live-paths`, `fs-core` additions | workspace root fallback, Enter-to-submit helper, cross-OS live log paths, docs scan/find/ensureDir |
 | `corpus` | the repository's own source and `docs/samples` survive the tokenizer and the table reader |
 | `host-contract` | the installed host still exports every runtime symbol `gui.tsx` imports |
 
@@ -131,7 +144,8 @@ a broken build once.
     Prefer `text.charAt(i)` for strings and a bounded `!` with the invariant in
     a comment for arrays; do not weaken the flag to silence a site.
 
-11. **`npm run lint` is a gate, not advice.** It fails on warnings. The rules
+11. **No source file grows past 1000 lines.** ESLint `max-lines` (1000) and `test/architecture.test.mjs` enforce it. Split by responsibility; never raise the cap. `src/editor.tsx` sits exactly at 1000, so extract before adding to it.
+12. **`npm run lint` is a gate, not advice.** It fails on warnings. The rules
     that earn that are `no-floating-promises`, `no-misused-promises`,
     `switch-exhaustiveness-check`, `solid/no-destructure` and
     `solid/reactivity` — the last one caught a tab path read outside a tracked
@@ -188,17 +202,15 @@ a broken build once.
 
 ## Publishing
 
-1. `npm run verify:live` against the OpenCode Desktop version you claim to
-   support. `tested with` belongs in the README compatibility table.
-2. Bump `version` in `package.json` and add a `CHANGELOG.md` entry.
-3. **First release:** `npm publish` from a real terminal. The npm account uses a
-   passkey, so there is no OTP to pass with `--otp`; npm prints a URL and the
-   browser completes the write. `prepublishOnly` gates the upload on typecheck,
-   build and the full suite.
-4. **Every release after that:** configure trusted publishing on npmjs.com
-   (Settings → Trusted Publishing → GitHub Actions → `publish.yml`) and push a
-   `v*` tag. `.github/workflows/publish.yml` publishes over OIDC with provenance,
-   no OTP and no long-lived token, then opens the matching GitHub Release from
-   the tag (an existing release is left alone, so re-runs are safe).
-5. Do not keep a second copy in `~/.config/opencode/plugins/file-editor` after
-   installing the published package: both claim the id.
+This fork releases from GitHub only (no npm publish; upstream owns the npm name).
+
+1. `npm run verify:live -- --strict` against the OpenCode Desktop version you
+   claim to support. Record the tested version in the README compatibility table.
+2. Bump `version` in `package.json`, update `src/version.ts` (`gui vN`), and add
+   a `CHANGELOG.md` heading for the version.
+3. Push a `v*` tag. `.github/workflows/publish.yml` runs typecheck/lint/tests on
+   Linux, Windows and macOS, checks the tag against the changelog, packs the
+   plugin and creates a GitHub Release with the tarball attached (an existing
+   release is left alone, so re-runs are safe).
+4. Do not keep a second editor plugin installed while testing this fork: both
+   claim the plugin id `file-editor`.

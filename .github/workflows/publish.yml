@@ -1,18 +1,12 @@
-name: Publish
+name: Release
 
-# Trusted publishing: no token, no OTP. npm trusts this workflow through OIDC
-# and attaches a provenance attestation automatically.
+# This fork is distributed from GitHub (git checkout or tarball); it does not
+# publish to npm because the upstream package already owns the npm name.
 #
-# One-time setup on npmjs.com (after the first manual release):
-#   Package → Settings → Trusted Publishing → GitHub Actions
-#   owner: cheejiayuan512, repo: opencode-file-editor, workflow: publish.yml
-#   allow "npm publish"
-#
-# Until that exists this workflow fails with ENEEDAUTH; it only runs on tags.
-#
-# Every v* tag also gets a GitHub Release, so the Releases card never lags
-# behind npm again. Re-running the workflow is safe: an existing release is
-# left untouched.
+# Pushing a v* tag runs the full suite, checks that the tag matches
+# package.json and CHANGELOG.md, packs the plugin, and creates a GitHub Release
+# with the tarball attached. Re-running is safe: an existing release is left
+# alone. workflow_dispatch only runs the checks.
 
 on:
   push:
@@ -24,9 +18,6 @@ permissions:
   contents: read
 
 jobs:
-  # The tag is only worth publishing if the suite passes where users run it. The
-  # publish job used to gate on one Ubuntu run, so a Windows-only regression
-  # still reached npm.
   test:
     strategy:
       fail-fast: false
@@ -42,47 +33,36 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      - name: Lint
+        if: runner.os == 'Linux'
+        run: npm run lint
       - run: npm test
 
-  publish:
+  release:
     needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # Only this job needs the OIDC token and the release write.
     permissions:
-      id-token: write
       contents: write
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
-          registry-url: https://registry.npmjs.org
-
+          node-version: 22
+          cache: npm
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run lint
       - run: npm test
 
-      # A tag that disagrees with package.json publishes nothing and still
-      # creates a release, so the mismatch stays invisible until someone reports
-      # a fix that never shipped.
-      - name: Check the tag matches the package version
+      - name: Check the tag matches the package version and changelog
         if: startsWith(github.ref, 'refs/tags/')
         run: node scripts/check-release.mjs "$GITHUB_REF_NAME"
 
-      # Retagging or re-running a release must not fail on an existing version.
-      - name: Publish if this version is new
-        run: |
-          name=$(node -p "require('./package.json').name")
-          version=$(node -p "require('./package.json').version")
-          if npm view "$name@$version" version >/dev/null 2>&1; then
-            echo "$name@$version is already published; nothing to do."
-            exit 0
-          fi
-          npm publish --provenance --access public
+      - name: Pack the plugin
+        if: startsWith(github.ref, 'refs/tags/')
+        run: npm pack
 
-      # Only tags name a release; workflow_dispatch runs from a branch.
       - name: Create the GitHub Release
         if: startsWith(github.ref, 'refs/tags/')
         env:
@@ -93,4 +73,5 @@ jobs:
             echo "Release $tag already exists; nothing to do."
             exit 0
           fi
-          gh release create "$tag" --title "$tag" --generate-notes
+          gh release create "$tag" ./opencode-file-editor-plus-*.tgz \
+            --title "$tag" --generate-notes

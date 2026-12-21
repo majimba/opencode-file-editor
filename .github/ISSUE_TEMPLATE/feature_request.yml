@@ -1,0 +1,41 @@
+name: Feature request
+description: Suggest a workflow or fix for the fork.
+title: "[feat] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do, and what gets in the way?
+    validations:
+      required: true
+
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Done means
+      description: What observable outcome would show this is finished?
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Docs / wiki links
+        - Brand preview
+        - Review notes
+        - Export
+        - Editor / macOS
+        - Packaging / CI
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes or alternatives
+      description: Optional examples, links or screenshots.

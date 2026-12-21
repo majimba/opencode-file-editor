@@ -24,7 +24,7 @@ test("formatReport puts each fact on its own line", () => {
   assert.equal(
     sample,
     [
-      "opencode-file-editor gui v35",
+      "opencode-file-editor-plus gui v35",
       "contract file-editor.fs.v4",
       "platform Win32",
       "file (empty)",

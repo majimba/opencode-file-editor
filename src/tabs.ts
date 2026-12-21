@@ -4,6 +4,12 @@ import { canonicalPath } from "./paths";
 export const PLUGIN = "file-editor";
 export const LAUNCHER = "open";
 export const BROWSER = "browse";
+export const DOCS = "docs";
+export const BRAND = "brand";
+export const REVIEW = "review";
+
+// Special tabs are not files: they share one host tab each, like Browse.
+export const SPECIAL_TABS = [BROWSER, DOCS, BRAND, REVIEW] as const;
 
 export function tabId(path: string) {
   return `file:${path}`;

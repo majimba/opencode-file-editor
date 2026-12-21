@@ -11,7 +11,7 @@ test("the package ships the file-name layout the loader resolves", () => {
   // With `exports`, the loader resolves `<name>/gui-experimental` through
   // node_modules, which cannot work for a directory you point at directly.
   assert.equal(manifest.exports, undefined);
-  assert.equal(manifest.name, "opencode-file-editor");
+  assert.equal(manifest.name, "opencode-file-editor-plus");
   assert.ok(manifest.files.includes("gui-experimental.cjs"));
   assert.ok(manifest.files.includes("index.ts"));
 });
@@ -42,9 +42,9 @@ test("the built bundle matches the source version marker", (t) => {
     t.skip("run `npm run build` first");
     return;
   }
-  const source = readFileSync("src/gui.tsx", "utf8");
+  const source = readFileSync("src/version.ts", "utf8");
   const expected = source.match(/gui v(\d+)/)?.[1];
-  assert.ok(expected, "no version marker in src/gui.tsx");
+  assert.ok(expected, "no version marker in src/version.ts");
   const code = readFileSync(bundle, "utf8");
   // The marker is one const that both the console log and Copy diagnostics read,
   // so the bundle holds the literal once instead of writing it into the log

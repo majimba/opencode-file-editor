@@ -1,9 +1,9 @@
 {
-  "name": "opencode-file-editor",
-  "version": "0.5.2",
-  "description": "A file editor panel for OpenCode Desktop: tabs, autosave, external-change protection, and Markdown preview.",
+  "name": "opencode-file-editor-plus",
+  "version": "0.6.0",
+  "description": "A macOS-tested workspace docs, brand preview, review and export file editor panel for OpenCode Desktop (fork of opencode-file-editor).",
   "type": "module",
-  "author": "JIAYUAN",
+  "author": "Chawana Maseka",
   "files": [
     "index.ts",
     "gui-experimental.cjs",
@@ -18,16 +18,20 @@
     "editor",
     "file-editor",
     "markdown",
-    "desktop"
+    "docs",
+    "wiki-links",
+    "brand-preview",
+    "desktop",
+    "macos"
   ],
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/cheejiayuan512/opencode-file-editor.git"
+    "url": "git+https://github.com/majimba/opencode-file-editor.git"
   },
-  "homepage": "https://github.com/cheejiayuan512/opencode-file-editor#readme",
+  "homepage": "https://github.com/majimba/opencode-file-editor#readme",
   "bugs": {
-    "url": "https://github.com/cheejiayuan512/opencode-file-editor/issues"
+    "url": "https://github.com/majimba/opencode-file-editor/issues"
   },
   "engines": {
     "node": ">=20"

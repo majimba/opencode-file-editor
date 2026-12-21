@@ -3,10 +3,20 @@
 
 // Window code cannot use node:path, so keep link math to plain string checks.
 export function hrefPath(href: string) {
-  if (!href.startsWith("file://")) return href;
-  let p = decodeURIComponent(href.slice("file://".length));
+  // A fragment is not part of the file name. Strip it before decoding so an
+  // encoded `%23` inside a real file name survives while `#heading` does not.
+  const hash = href.indexOf("#");
+  const clean = hash === -1 ? href : href.slice(0, hash);
+  if (!clean.startsWith("file://")) return clean;
+  let p = decodeURIComponent(clean.slice("file://".length));
   if (/^\/[A-Za-z]:[\\/]/.test(p)) p = p.slice(1);
   return p;
+}
+
+/** The `#fragment` a link carried, or "" when it had none. */
+export function hrefAnchor(href: string) {
+  const hash = href.indexOf("#");
+  return hash === -1 ? "" : href.slice(hash + 1);
 }
 
 // A bare filename typed in chat (`README.md`) has no slash, so the host marks
@@ -19,20 +29,23 @@ export function looksLikeFileName(href: string) {
 export function isFileLink(link: { href: string; exact?: boolean }) {
   const href = link.href;
   if (!href || href.startsWith("#")) return false;
+  const hash = href.indexOf("#");
+  const bare = hash === -1 ? href : href.slice(0, hash);
+  if (!bare) return false;
   // `C:\...` and `C:/...` are drive paths, not URI schemes.
-  const drive = /^[a-z]:[\\/]/i.test(href);
+  const drive = /^[a-z]:[\\/]/i.test(bare);
   if (
     !drive &&
-    /^[a-z][a-z0-9+.-]*:/i.test(href) &&
-    !href.startsWith("file://")
+    /^[a-z][a-z0-9+.-]*:/i.test(bare) &&
+    !bare.startsWith("file://")
   )
     return false;
   return (
     link.exact === true ||
     drive ||
-    /[\\/]/.test(href) ||
-    href.startsWith("file://") ||
-    looksLikeFileName(href)
+    /[\\/]/.test(bare) ||
+    bare.startsWith("file://") ||
+    looksLikeFileName(bare)
   );
 }
 

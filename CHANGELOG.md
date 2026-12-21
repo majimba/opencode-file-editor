@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.6.0
+
+The macOS workspace fork: same file editor, plus docs navigation, wiki links, brand preview, review notes and export workflows.
+
+- **Fixed macOS: relative Markdown links.** Preview links now resolve against the document's own folder (not the session workspace root), preserve `#anchors`, and handle spaces, `#` and `%` in paths. Rewriting happens before the host renderer sees the Markdown.
+- **Fixed macOS: Enter in path fields.** `Ui.TextInput.onSubmit` did not fire in OpenCode Desktop 2.5.1 on macOS; the open-file field, New file, Save as, review note and export dialogs now submit from a bubbling Enter handler (IME and Shift+Enter excluded). The rail filter already had its own handler.
+- **Fixed: workspace root compatibility.** Desktop versions that expose the workspace root as `file.absolute` instead of `file.root` no longer lose tree/open-file canonicalisation (upstream issue #12 shape); session directory is the last fallback.
+- **Fixed: tree stability.** Expanding/collapsing folders and revealing the active file keep the rail's scroll position, and the active file's ancestor folders expand automatically when the tree is visible (upstream #18/#22 shape). Horizontal scrolling is enabled in the rail.
+- **Fixed: verify:live on macOS.** The live check discovers `~/Library/Application Support/ai.opencode.desktop/logs` and the `/Applications/OpenCode.app` CLI version file; Windows paths still work.
+- **Docs navigator** (`/docs` or launcher → Docs): bounded workspace Markdown scan, search, headings preview, previous/next doc navigation, "Write index" writes `.opencode/docs-index.md`, "Copy agent brief" copies a ready-to-paste context pack for an AI agent.
+- **Markdown preview navigation + wiki links**: an "On this page" outline jumps between headings; `[[Page]]`, `[[Page|Label]]` and `[[Page#Section]]` links become clickable wiki links that open (or offer to create) the target doc. Relative links resolve per document.
+- **Brand preview** (`/brand` or launcher → Brand preview): reads `brand.json`, `brand/brand.json`, `brand/tokens.json`, `.opencode/brand.json`, `design/brand.json` or `design/tokens.json`; shows palette swatches with WCAG contrast grades, type specimens and copy-ready CSS variables. Falls back to a sample kit and can create a `brand.json` template.
+- **Review notes** (`/review` or launcher → Review notes): add line/selection-anchored comments from the editor menu, persisted per workspace in localStorage; resolve/reopen/delete; copy a Markdown review report or write `.opencode/review.md` for an agent.
+- **Export HTML**: export the current Markdown document to a standalone, print-friendly HTML file with optional table of contents, resolved local links/images and brand CSS tokens when a brand file exists.
+- **Editor menu shortcuts** to Docs, Brand preview and Review notes.
+- **Structure and guardrails**: `gui.tsx` (3361 lines upstream) split into contract/state/editor/browser/workspace/source-view/dialogs/panes; ESLint `max-lines` cap of 1000 lines per source file enforced in `npm run lint`.
+- **IPC contract v5**: adds `scanDocs`, `findFile` and `ensureDir`; fixture updated.
+- **Tests**: new pure modules for Markdown rewriting/wiki links, docs index/agent brief, brand parsing/contrast, HTML export escaping/branding, review comments/report, host root fallback and Enter-to-submit, plus property tests and fs-core scan/find/ensureDir coverage.
+- **Packaging**: renamed package to `opencode-file-editor-plus` (plugin id stays `file-editor`), preserved upstream MIT notice, added fork copyright, macOS 2.5.1 verification notes, rollback instructions and GitHub release workflow (no npm publish).
+
+Known upstream issues intentionally left open in this release: remote-workspace file access (#10/#11), clickable task-list checkboxes in Markdown preview (#17), expansion/scroll state across session tab switches (#19/#20), and horizontal truncation of deeply nested tree labels (#21, partially mitigated by rail horizontal scrolling).
+
 ## Unreleased
 
 - **Fixed: the table cap was off by one.** A CSV/TSV with exactly as many rows

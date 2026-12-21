@@ -1,8 +1,10 @@
 import { randomBytes } from "node:crypto"
 import {
   chmod,
+  mkdir,
   open,
   readFile,
+  readdir,
   rename,
   rm,
   stat,
@@ -11,6 +13,8 @@ import {
 import { homedir } from "node:os"
 import { basename, dirname, isAbsolute, join, resolve } from "node:path"
 import { codeMessage, type FsCode } from "./codes"
+import { docTitle, inferDocTitle, isDocPath, sortDocPaths } from "./docs"
+import { outlineMarkdown, type Heading } from "./markdown"
 
 // Anything above this is not something a textarea should try to hold.
 export const MAX_BYTES = 2 * 1024 * 1024
@@ -231,4 +235,120 @@ export async function writeTextFile(
 
   const info = await stat(path)
   return { message: `Saved ${path}`, mtimeMs: info.mtimeMs, size: info.size }
+}
+
+/** A markdown document the docs navigator can list, with its outline. */
+export type ScannedDoc = {
+  readonly path: string
+  readonly title: string
+  readonly headings: readonly Heading[]
+}
+
+// Directories a docs scan never descends into: generated output, dependencies,
+// and hidden state (`.git`, `.opencode` including the generated docs index).
+const DOC_SCAN_SKIP = new Set([
+  "node_modules",
+  "dist",
+  "build",
+  "out",
+  "coverage",
+  "target",
+  "vendor",
+  ".git",
+])
+
+const DOC_SCAN_LIMIT = 500
+const DOC_SCAN_DEPTH = 8
+const DOC_SCAN_VISITS = 6000
+
+/**
+ * Bounded workspace docs scan: returns workspace-relative POSIX paths, titles
+ * and outlines. Unreadable folders/files are skipped instead of failing the
+ * whole index, and only one walk happens per request.
+ */
+export async function scanDocs(
+  root: string,
+  limit = DOC_SCAN_LIMIT,
+): Promise<ScannedDoc[]> {
+  // An empty root must not fall back to the home directory: resolvePath("")
+  // means "the home folder" to a caller that really wants it, but a missing
+  // workspace root means there is nothing to scan.
+  if (root.trim() === "") return []
+  const base = resolvePath(root, "")
+  if (!base) return []
+
+  const files: { abs: string; rel: string }[] = []
+  let visits = 0
+
+  async function walk(dir: string, relDir: string, depth: number) {
+    if (depth > DOC_SCAN_DEPTH || files.length >= limit || visits >= DOC_SCAN_VISITS)
+      return
+    let entries
+    try {
+      entries = await readdir(dir, { withFileTypes: true })
+    } catch {
+      return
+    }
+    entries.sort((a, b) => a.name.localeCompare(b.name))
+    for (const entry of entries) {
+      if (files.length >= limit || visits >= DOC_SCAN_VISITS) return
+      visits += 1
+      const rel = relDir ? `${relDir}/${entry.name}` : entry.name
+      const abs = join(dir, entry.name)
+      if (entry.isDirectory()) {
+        if (entry.name.startsWith(".") || DOC_SCAN_SKIP.has(entry.name)) continue
+        await walk(abs, rel, depth + 1)
+        continue
+      }
+      if (!entry.isFile() || !isDocPath(entry.name)) continue
+      files.push({ abs, rel })
+    }
+  }
+
+  await walk(base, "", 0)
+  const sorted = sortDocPaths(files.map((file) => file.rel))
+  const byPath = new Map(files.map((file) => [file.rel, file.abs]))
+  const docs: ScannedDoc[] = []
+  for (const rel of sorted) {
+    const abs = byPath.get(rel)
+    if (!abs) continue
+    try {
+      const info = await stat(abs)
+      if (!info.isFile() || info.size > MAX_BYTES) continue
+      const text = await readFile(abs, "utf8")
+      docs.push({
+        path: rel,
+        title: docTitle(text, inferDocTitle(rel)),
+        headings: outlineMarkdown(text),
+      })
+    } catch {
+      // A doc that vanished or cannot be read simply does not appear.
+    }
+  }
+  return docs
+}
+
+/** Resolve the first existing candidate file below `root`, or "". */
+export async function findWorkspaceFile(
+  root: string,
+  candidates: readonly string[],
+): Promise<string> {
+  const base = resolvePath(root, "")
+  if (!base) return ""
+  for (const candidate of candidates) {
+    const target = resolvePath(candidate, base)
+    try {
+      const info = await stat(target)
+      if (info.isFile()) return target
+    } catch {
+      // Try the next candidate.
+    }
+  }
+  return ""
+}
+
+/** Create a directory (and parents) for generated workspace files. */
+export async function ensureDirectory(path: string): Promise<boolean> {
+  await mkdir(path, { recursive: true })
+  return true
 }

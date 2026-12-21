@@ -15,7 +15,7 @@ body:
     attributes:
       label: Plugin version
       description: The `build:` line in the diagnostics block.
-      placeholder: 0.5.2 / gui v41
+      placeholder: 0.6.0 / gui v42
     validations:
       required: true
 
@@ -24,7 +24,7 @@ body:
     attributes:
       label: OpenCode Desktop version
       description: Settings → About, or the diagnostics block.
-      placeholder: 2.2.6
+      placeholder: 2.5.1
     validations:
       required: true
 
@@ -46,8 +46,8 @@ body:
       description: Paste the block from **Copy diagnostics**.
       render: text
       placeholder: |
-        build: gui v41
-        contract: file-editor.fs.v4
+        build: gui v42
+        contract: file-editor.fs.v5
         platform: ...
         file: ...
         view: ...

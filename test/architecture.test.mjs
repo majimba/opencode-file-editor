@@ -4,7 +4,13 @@ import test from "node:test";
 import { FS_CODES } from "./.build/codes.mjs";
 import { BASES, RELATIVES } from "./fixtures/paths.mjs";
 
-const source = readFileSync("src/gui.tsx", "utf8");
+const sourceFiles = readdirSync("src")
+  .filter((name) => /\.(ts|tsx)$/.test(name))
+  .sort();
+const sources = Object.fromEntries(
+  sourceFiles.map((name) => [name, readFileSync(`src/${name}`, "utf8")]),
+);
+const allSource = sourceFiles.map((name) => sources[name]).join("\n");
 
 // Modules the window half imports directly. They must stay pure: the browser
 // bundle swaps Node builtins for an inert stub, so one `node:path` call turns
@@ -25,6 +31,15 @@ const RENDERER_MODULES = [
   "browse",
   "tree",
   "reveal",
+  "markdown",
+  "docs",
+  "brand",
+  "export",
+  "review",
+  "review-store",
+  "enter-submit",
+  "host-files",
+  "state",
 ];
 
 test("renderer modules never import Node builtins", () => {
@@ -43,11 +58,23 @@ test("renderer modules never import Node builtins", () => {
   }
 });
 
+test("every source file stays under the 1000-line cap", () => {
+  const files = [...sourceFiles, "../index.ts"];
+  for (const name of files) {
+    const text = readFileSync(name.startsWith("../") ? "index.ts" : `src/${name}`, "utf8");
+    const lines = text.split("\n").length - (text.endsWith("\n") ? 1 : 0);
+    assert.ok(
+      lines <= 1000,
+      `src/${name} has ${lines} lines; split it by responsibility instead of raising the cap.`,
+    );
+  }
+});
+
 test("every layout.open selects a real tab instead of the preview slot", () => {
   // The default `open` reuses the preview slot, which the app's own file viewer
   // owns, so our tab gets replaced by it.
-  const opens = source.match(/ctx\.layout\.open\(/g)?.length ?? 0;
-  const selects = source.match(/tab: "select"/g)?.length ?? 0;
+  const opens = allSource.match(/ctx\.layout\.open\(/g)?.length ?? 0;
+  const selects = allSource.match(/tab: "select"/g)?.length ?? 0;
   assert.ok(opens > 0, "expected at least one layout.open call");
   assert.equal(
     selects,
@@ -58,44 +85,50 @@ test("every layout.open selects a real tab instead of the preview slot", () => {
 });
 
 test("the panel asks for width with `wide`, not an invented prop", () => {
-  assert.match(source, /wide: true/);
-  assert.doesNotMatch(source, /^\s*width: \d+,/m);
+  assert.match(allSource, /wide: true/);
+  assert.doesNotMatch(allSource, /^\s*width: \d+,/m);
 });
 
 test("the line-number gutter keeps newlines", () => {
   // The numbers are one string with "\n"; without this the browser collapses
   // them into a single row.
-  assert.match(source, /"white-space": "pre"/);
+  assert.match(sources["source-view.tsx"], /"white-space": "pre"/);
 });
 
 test("every element ref signal is actually attached", () => {
   // A declared-but-unattached ref is a silent no-op: the measuring box existed
   // as a signal but was never rendered, so wrapping was never measured.
-  const refs = [
-    ...source.matchAll(/const \[(\w+), (set\w+)\] = createSignal<HTML/g),
-  ];
-  assert.ok(refs.length > 0, "expected at least one element ref signal");
-  for (const [, name, setter] of refs) {
-    assert.ok(
-      source.includes(`ref={${setter}}`),
-      `\`${name}\` is declared but \`ref={${setter}}\` is missing, so it is always undefined.`,
-    );
+  let refs = 0;
+  for (const name of sourceFiles.filter((file) => file.endsWith(".tsx"))) {
+    const text = sources[name];
+    const found = [
+      ...text.matchAll(/const \[(\w+), (set\w+)\] = createSignal<HTML/g),
+    ];
+    for (const [, signal, setter] of found) {
+      refs += 1;
+      assert.ok(
+        text.includes(`ref={${setter}}`),
+        `src/${name}: \`${signal}\` is declared but \`ref={${setter}}\` is missing, so it is always undefined.`,
+      );
+    }
   }
+  assert.ok(refs > 0, "expected at least one element ref signal");
 });
 
 test("the wrap measurement box mirrors the textarea metrics", () => {
-  assert.match(source, /"white-space": "pre-wrap"/);
-  assert.match(source, /"overflow-wrap": "break-word"/);
+  assert.match(sources["source-view.tsx"], /"white-space": "pre-wrap"/);
+  assert.match(sources["source-view.tsx"], /"overflow-wrap": "break-word"/);
 });
 
 test("the + menu shows the panel instead of toggling the region closed", () => {
   // The + menu renders inside the side region, so `side.toggle` from its item
   // closed the pane the click came from: one click, panel gone. Only the
   // keybind is allowed to close the panel it already shows.
-  const start = source.indexOf("ctx.add(MenuItem");
-  const end = source.indexOf("ctx.add(Command");
+  const text = sources["gui.tsx"];
+  const start = text.indexOf("ctx.add(MenuItem");
+  const end = text.indexOf("ctx.add(Command");
   assert.ok(start > -1 && end > start, "expected MenuItem then Command");
-  const menuItem = source.slice(start, end);
+  const menuItem = text.slice(start, end);
   assert.ok(
     !menuItem.includes("side.toggle"),
     "the + menu item must select a tab, not toggle the side region",
@@ -103,14 +136,14 @@ test("the + menu shows the panel instead of toggling the region closed", () => {
 });
 
 test("the contract id carries a version suffix", () => {
-  assert.match(source, /id: "file-editor\.fs\.v\d+"/);
+  assert.match(sources["contract.ts"], /id: "file-editor\.fs\.v\d+"/);
 });
 
 test("fs-core names its failures instead of throwing bare errors", () => {
   // The window only receives an error's message across Ipc, so the code has to
   // be in the message. A bare `throw new Error("TOO_LARGE")` still works by
   // accident until something else in the message mentions the word.
-  const fsCore = readFileSync("src/fs-core.ts", "utf8");
+  const fsCore = sources["fs-core.ts"];
   assert.equal(
     /new Error\(/.test(fsCore),
     false,
